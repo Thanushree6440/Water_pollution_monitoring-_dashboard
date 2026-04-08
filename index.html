@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Water Pollution Monitoring Dashboard — Real-time water quality visualization across Indian lakes and rivers with interactive maps, alerts, and actionable insights.">
+    <title>AquaWatch — Water Pollution Monitoring Dashboard</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- App CSS -->
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+    <!-- ===== TOP NAVIGATION BAR ===== -->
+    <nav class="navbar" id="navbar">
+        <div class="navbar-brand">
+            <div class="brand-icon">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="brand-name">AquaWatch</h1>
+                <p class="brand-tagline">Water Pollution Monitoring</p>
+            </div>
+        </div>
+        <div class="navbar-stats" id="navbar-stats">
+            <!-- Stats filled by JS -->
+        </div>
+        <div class="navbar-actions">
+            <button class="btn btn-refresh" id="btn-refresh" title="Refresh Data">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <polyline points="1 20 1 14 7 14"></polyline>
+                    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                </svg>
+                <span>Refresh</span>
+            </button>
+            <div class="last-updated" id="last-updated">
+                <span class="pulse-dot"></span>
+                <span id="update-time">Loading...</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ===== MAIN CONTENT ===== -->
+    <main class="main-content">
+        <!-- Map Container -->
+        <div class="map-container" id="map-wrapper">
+            <div id="map"></div>
+            <!-- Map Legend -->
+            <div class="map-legend" id="map-legend">
+                <h4>Water Quality</h4>
+                <div class="legend-item">
+                    <span class="legend-dot safe"></span>
+                    <span>Safe</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-dot moderate"></span>
+                    <span>Moderate</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-dot unsafe"></span>
+                    <span>Polluted</span>
+                </div>
+            </div>
+            <!-- Loading overlay -->
+            <div class="map-loading" id="map-loading">
+                <div class="loader"></div>
+                <p>Loading monitoring stations...</p>
+            </div>
+        </div>
+
+        <!-- ===== DETAIL PANEL (Sidebar) ===== -->
+        <aside class="detail-panel" id="detail-panel">
+            <!-- Empty State -->
+            <div class="panel-empty" id="panel-empty">
+                <div class="empty-icon">
+                    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                        <circle cx="12" cy="10" r="3"></circle>
+                    </svg>
+                </div>
+                <h3>Select a Location</h3>
+                <p>Click on any marker on the map to view detailed water quality data, trends, and recommendations.</p>
+            </div>
+
+            <!-- Detail Content (hidden initially) -->
+            <div class="panel-content" id="panel-content" style="display:none;">
+
+                <!-- Close Button -->
+                <button class="panel-close" id="panel-close" title="Close panel">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+
+                <!-- Location Header -->
+                <div class="location-header" id="location-header">
+                    <div class="location-type-badge" id="location-type-badge">Lake</div>
+                    <h2 class="location-name" id="location-name">—</h2>
+                    <p class="location-coords" id="location-coords">—</p>
+                </div>
+
+                <!-- Alert Banner -->
+                <div class="alert-banner" id="alert-banner" style="display:none;">
+                    <div class="alert-icon">🚨</div>
+                    <div class="alert-text">
+                        <strong>POLLUTION ALERT</strong>
+                        <p id="alert-message">Unsafe water quality detected</p>
+                    </div>
+                </div>
+
+                <!-- Status Card -->
+                <div class="status-card" id="status-card">
+                    <div class="status-indicator" id="status-indicator">
+                        <div class="status-circle" id="status-circle"></div>
+                        <div>
+                            <span class="status-label" id="status-label">—</span>
+                            <span class="severity-badge" id="severity-badge">—</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Parameters Grid -->
+                <div class="section-title">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                    </svg>
+                    Water Parameters
+                </div>
+                <div class="params-grid" id="params-grid">
+                    <div class="param-card" id="param-ph">
+                        <div class="param-header">
+                            <span class="param-label">pH Level</span>
+                            <span class="param-status-dot" id="ph-status-dot"></span>
+                        </div>
+                        <div class="param-value" id="ph-value">—</div>
+                        <div class="param-range">Ideal: 6.5 – 8.5</div>
+                        <div class="param-bar-bg"><div class="param-bar" id="ph-bar"></div></div>
+                    </div>
+                    <div class="param-card" id="param-turbidity">
+                        <div class="param-header">
+                            <span class="param-label">Turbidity</span>
+                            <span class="param-status-dot" id="turb-status-dot"></span>
+                        </div>
+                        <div class="param-value" id="turb-value">— <small>NTU</small></div>
+                        <div class="param-range">Ideal: &lt; 10 NTU</div>
+                        <div class="param-bar-bg"><div class="param-bar" id="turb-bar"></div></div>
+                    </div>
+                    <div class="param-card" id="param-do">
+                        <div class="param-header">
+                            <span class="param-label">Dissolved Oxygen</span>
+                            <span class="param-status-dot" id="do-status-dot"></span>
+                        </div>
+                        <div class="param-value" id="do-value">— <small>mg/L</small></div>
+                        <div class="param-range">Ideal: &gt; 6.0 mg/L</div>
+                        <div class="param-bar-bg"><div class="param-bar" id="do-bar"></div></div>
+                    </div>
+                </div>
+
+                <!-- Trends -->
+                <div class="section-title">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                        <polyline points="17 6 23 6 23 12"></polyline>
+                    </svg>
+                    Trends
+                </div>
+                <div class="trends-row" id="trends-row">
+                    <div class="trend-chip" id="trend-ph"><span class="trend-arrow">—</span> pH</div>
+                    <div class="trend-chip" id="trend-turb"><span class="trend-arrow">—</span> Turbidity</div>
+                    <div class="trend-chip" id="trend-do"><span class="trend-arrow">—</span> DO</div>
+                </div>
+
+                <!-- Chart -->
+                <div class="section-title">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="20" x2="18" y2="10"></line>
+                        <line x1="12" y1="20" x2="12" y2="4"></line>
+                        <line x1="6" y1="20" x2="6" y2="14"></line>
+                    </svg>
+                    Historical Data
+                </div>
+                <div class="chart-container">
+                    <div class="chart-tabs">
+                        <button class="chart-tab active" data-param="pH" id="tab-ph">pH</button>
+                        <button class="chart-tab" data-param="turbidity" id="tab-turb">Turbidity</button>
+                        <button class="chart-tab" data-param="dissolved_oxygen" id="tab-do">Dissolved O₂</button>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="history-chart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Insights -->
+                <div class="section-title">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                    </svg>
+                    Smart Insights
+                </div>
+                <div class="insights-section">
+                    <div class="insight-group">
+                        <h5>💡 Possible Causes</h5>
+                        <ul class="insight-list" id="causes-list"></ul>
+                    </div>
+                    <div class="insight-group">
+                        <h5>🎯 Recommended Actions</h5>
+                        <ul class="insight-list" id="actions-list"></ul>
+                    </div>
+                </div>
+
+            </div>
+        </aside>
+    </main>
+
+    <!-- Toast container -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- App JS -->
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
